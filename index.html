@@ -3,107 +3,814 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Movie Collection</title>
+    <title>Movie Vault</title>
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <style>
-      body {
-        font-family: system-ui, sans-serif;
-        max-width: 1000px;
-        margin: 2rem auto;
-        padding: 0 1rem;
-        color: #222;
+      :root {
+        --bg: #141414;
+        --surface: #1f1f1f;
+        --surface-hover: #2a2a2a;
+        --red: #e50914;
+        --text: #ffffff;
+        --muted: #b3b3b3;
+        --border: #333333;
       }
-      input {
-        width: 100%;
-        padding: 0.65rem;
-        font-size: 1rem;
-        margin-bottom: 1rem;
+
+      * {
         box-sizing: border-box;
       }
-      table {
+
+      body {
+        margin: 0;
+        font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+      }
+
+      /* Sticky Top Navbar */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: linear-gradient(
+          180deg,
+          rgba(10, 10, 10, 0.98) 0%,
+          rgba(20, 20, 20, 0.94) 100%
+        );
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid #262626;
+        padding: 0.9rem 4%;
+      }
+
+      .nav-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.85rem;
+      }
+
+      .brand {
+        font-size: 1.6rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: var(--red);
+        text-transform: uppercase;
+        user-select: none;
+      }
+
+      .search-wrap {
+        flex: 1;
+        max-width: 460px;
+        min-width: 220px;
+        position: relative;
+      }
+
+      .search-wrap input {
         width: 100%;
-        border-collapse: collapse;
+        padding: 0.6rem 1rem;
+        border-radius: 4px;
+        border: 1px solid var(--border);
+        background: #0d0d0d;
+        color: var(--text);
+        font-size: 0.95rem;
+        outline: none;
+        transition: border-color 0.2s;
       }
-      th,
-      td {
-        text-align: left;
-        padding: 0.6rem;
-        border-bottom: 1px solid #e5e5e5;
+
+      .search-wrap input:focus {
+        border-color: var(--text);
       }
-      th {
-        background: #f7f7f7;
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
       }
-      a {
-        color: #0b57d0;
+
+      select,
+      button {
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        padding: 0.45rem 0.75rem;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+
+      select:hover,
+      button:hover {
+        background: var(--surface-hover);
+        border-color: #555;
+      }
+
+      .btn-red {
+        background: var(--red);
+        border-color: var(--red);
+        font-weight: 600;
+      }
+
+      .btn-red:hover {
+        background: #f40612;
+        border-color: #f40612;
+      }
+
+      .view-toggle {
+        margin-left: auto;
+        display: flex;
+        gap: 0.35rem;
+      }
+
+      .view-toggle button.active {
+        background: var(--text);
+        color: #000;
+        border-color: var(--text);
+        font-weight: 600;
+      }
+
+      .stats-bar {
+        padding: 0.8rem 4% 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      main {
+        padding: 1.2rem 4% 4rem;
+      }
+
+      /* Netflix-style Genre Rows */
+      .genre-section {
+        margin-bottom: 2.2rem;
+      }
+
+      .genre-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 0.75rem;
+      }
+
+      .genre-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .genre-count {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .row-scroll {
+        display: flex;
+        gap: 0.9rem;
+        overflow-x: auto;
+        padding: 0.4rem 0.2rem 1rem;
+        scroll-snap-type: x proximity;
+        scrollbar-width: thin;
+        scrollbar-color: #444 transparent;
+      }
+
+      .row-scroll .movie-card {
+        flex: 0 0 180px;
+        scroll-snap-align: start;
+      }
+
+      /* Grid View */
+      .movie-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+        gap: 1.2rem;
+      }
+
+      /* Movie Card */
+      .movie-card {
+        display: flex;
+        flex-direction: column;
+        background: var(--surface);
+        border-radius: 6px;
+        overflow: hidden;
         text-decoration: none;
+        color: inherit;
+        transition:
+          transform 0.22s ease,
+          box-shadow 0.22s ease,
+          border-color 0.22s ease;
+        border: 1px solid #262626;
+        position: relative;
       }
-      a:hover {
-        text-decoration: underline;
+
+      .movie-card:hover {
+        transform: scale(1.045);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75);
+        border-color: #555;
+        z-index: 10;
+      }
+
+      .poster-wrap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        background: linear-gradient(145deg, #252525, #121212);
+        overflow: hidden;
+      }
+
+      .poster-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .poster-fallback {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 1rem;
+        background: radial-gradient(circle at top, #2c2c2c, #141414);
+        color: #ddd;
+      }
+
+      .poster-fallback strong {
+        font-size: 1rem;
+        line-height: 1.3;
+      }
+
+      .poster-fallback span {
+        margin-top: 0.4rem;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      /* MPAA Rating Emblem */
+      .rating-emblem {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 6px;
+        border: 2px solid #fff;
+        border-radius: 3px;
+        font-weight: 900;
+        font-size: 0.72rem;
+        letter-spacing: 0.04em;
+        line-height: 1.1;
+        text-transform: uppercase;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+        background: rgba(15, 15, 15, 0.88);
+        color: #fff;
+      }
+
+      .rating-g {
+        background: #1e7e34;
+        border-color: #e6ffed;
+        color: #fff;
+      }
+      .rating-pg {
+        background: #1565c0;
+        border-color: #e3f2fd;
+        color: #fff;
+      }
+      .rating-pg13 {
+        background: #d97706;
+        border-color: #fef3c7;
+        color: #fff;
+      }
+      .rating-r {
+        background: #b91c1c;
+        border-color: #fee2e2;
+        color: #fff;
+      }
+      .rating-nc17 {
+        background: #6b21a8;
+        border-color: #f3e8ff;
+        color: #fff;
+      }
+
+      /* Kids Seen Badge */
+      .kids-badge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        background: rgba(0, 0, 0, 0.8);
+        color: #4ade80;
+        border: 1px solid #4ade80;
+        font-size: 0.65rem;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 3px;
+        text-transform: uppercase;
+      }
+
+      .card-info {
+        padding: 0.65rem 0.7rem 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        flex: 1;
+        justify-content: space-between;
+      }
+
+      .card-title {
+        font-size: 0.92rem;
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--text);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .card-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        font-size: 0.76rem;
+        color: var(--muted);
+      }
+
+      .location-pill {
+        display: inline-block;
+        background: #2c2c2c;
+        color: #e5e5e5;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: 4rem 1rem;
+        color: var(--muted);
+      }
+
+      /* Random Pick Modal */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.82);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 200;
+        padding: 1rem;
+      }
+
+      .modal-backdrop.open {
+        display: flex;
+      }
+
+      .modal {
+        background: #1c1c1c;
+        border: 1px solid #333;
+        border-radius: 8px;
+        max-width: 340px;
+        width: 100%;
+        padding: 1.2rem;
+        text-align: center;
+      }
+
+      .modal h2 {
+        margin: 0 0 1rem;
+        font-size: 1.1rem;
+        color: var(--muted);
+      }
+      .modal .movie-card {
+        margin: 0 auto 1rem;
+        max-width: 220px;
+        text-align: left;
+      }
+      .modal-actions {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: center;
+      }
+
+      @media (max-width: 600px) {
+        .movie-grid {
+          grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+          gap: 0.85rem;
+        }
+        .row-scroll .movie-card {
+          flex: 0 0 148px;
+        }
+        .view-toggle {
+          margin-left: 0;
+        }
       }
     </style>
   </head>
   <body>
-    <h1>My Movie Collection</h1>
-    <input
-      id="search"
-      type="text"
-      placeholder="Search by title, genre, year, or rating..."
-    />
-    <table>
-      <thead>
-        <tr>
-          <th>Title</th>
-          <th>Rating</th>
-          <th>Year</th>
-          <th>Genre</th>
-          <th>IMDb</th>
-        </tr>
-      </thead>
-      <tbody id="movie-list">
-        <tr>
-          <td colspan="5">Loading movies...</td>
-        </tr>
-      </tbody>
-    </table>
+    <header>
+      <div class="nav-top">
+        <div class="brand">Movie Vault</div>
+        <div class="search-wrap">
+          <input
+            id="search"
+            type="text"
+            placeholder="Search title, genre, year, location..."
+          />
+        </div>
+        <button id="random-btn" class="btn-red">🎲 Pick Random</button>
+      </div>
+
+      <div class="controls">
+        <select id="genre-filter">
+          <option value="">All Genres</option>
+        </select>
+        <select id="rating-filter">
+          <option value="">All Ratings</option>
+        </select>
+        <select id="location-filter">
+          <option value="">All Locations</option>
+        </select>
+        <select id="kids-filter">
+          <option value="">Kids Seen: Any</option>
+          <option value="yes">Kids Have Seen</option>
+          <option value="no">Kids Haven't Seen</option>
+        </select>
+        <select id="sort-by">
+          <option value="title-asc">Sort: Title (A–Z)</option>
+          <option value="year-desc">Sort: Year (Newest)</option>
+          <option value="year-asc">Sort: Year (Oldest)</option>
+        </select>
+        <button id="reset-btn">Reset</button>
+
+        <div class="view-toggle">
+          <button id="view-rows" class="active">Rows</button>
+          <button id="view-grid">Grid</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="stats-bar">
+      <span id="status-text">Loading movie library...</span>
+    </div>
+
+    <main id="content"></main>
+
+    <div id="random-modal" class="modal-backdrop">
+      <div class="modal">
+        <h2>Tonight's Pick</h2>
+        <div id="random-card-slot"></div>
+        <div class="modal-actions">
+          <button id="reroll-btn" class="btn-red">Pick Another</button>
+          <button id="close-modal-btn">Close</button>
+        </div>
+      </div>
+    </div>
 
     <script>
+      // 1. Paste your Google Sheet "Publish to web" CSV URL here:
       const SHEET_CSV_URL =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfq6HlJ0ERSbJPXVPEMTVdr9cbFd0Lz8pd6uOfJe8CD1Ch9bxvqU6j763uSmwHDq4o56RLYQjyvrOD/pub?gid=998813277&single=true&output=csv";
-      let movies = [];
 
-      function render(rows) {
-        const tbody = document.getElementById("movie-list");
-        tbody.innerHTML = rows
-          .map(
-            (m) => `
-        <tr>
-          <td>${m.Title || ""}</td>
-          <td>${m.Rating || ""}</td>
-          <td>${m.Year || ""}</td>
-          <td>${m.Genre || ""}</td>
-          <td>${m.IMDb ? `<a href="${m.IMDb}" target="_blank" rel="noopener">View</a>` : ""}</td>
-        </tr>
-      `,
-          )
-          .join("");
+      // 2. Optional: If any posters are missing, get a free key at https://www.omdbapi.com/apikey.aspx
+      const OMDB_API_KEY = "";
+
+      let allMovies = [];
+      let currentFiltered = [];
+      let viewMode = "rows"; // "rows" or "grid"
+
+      const esc = (str) =>
+        String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+
+      function extractImdbId(url) {
+        const match = String(url || "").match(/tt\d+/i);
+        return match ? match[0].toLowerCase() : "";
       }
 
+      function ratingClass(rating) {
+        const r = String(rating || "")
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "");
+        if (r === "G") return "rating-g";
+        if (r === "PG") return "rating-pg";
+        if (r === "PG13") return "rating-pg13";
+        if (r === "R") return "rating-r";
+        if (r === "NC17") return "rating-nc17";
+        return "";
+      }
+
+      function isKidsSeen(val) {
+        const v = String(val || "")
+          .trim()
+          .toLowerCase();
+        return (
+          v !== "" && v !== "no" && v !== "n" && v !== "false" && v !== "0"
+        );
+      }
+
+      function getPosterUrl(imdbId) {
+        if (!imdbId) return "";
+        const cached = localStorage.getItem("poster_" + imdbId);
+        if (cached) return cached;
+        return `https://images.metahub.space/poster/medium/${imdbId}/img`;
+      }
+
+      window.handlePosterError = async function (img, imdbId, title, year) {
+        if (OMDB_API_KEY && imdbId && !img.dataset.triedOmdb) {
+          img.dataset.triedOmdb = "1";
+          try {
+            const res = await fetch(
+              `https://www.omdbapi.com/?i=${imdbId}&apikey=${OMDB_API_KEY}`,
+            );
+            const data = await res.json();
+            if (data.Poster && data.Poster !== "N/A") {
+              localStorage.setItem("poster_" + imdbId, data.Poster);
+              img.src = data.Poster;
+              return;
+            }
+          } catch (_) {}
+        }
+        const fallback = document.createElement("div");
+        fallback.className = "poster-fallback";
+        fallback.innerHTML = `<strong>${esc(title)}</strong><span>${esc(year)}</span>`;
+        img.replaceWith(fallback);
+      };
+
+      function createCardHTML(m) {
+        const locationText =
+          [m.location, m.additionalLocation].filter(Boolean).join(" • ") ||
+          "Unknown";
+        const ratingBadge = m.rating
+          ? `<span class="rating-emblem ${ratingClass(m.rating)}" title="Rated ${esc(m.rating)}">${esc(m.rating)}</span>`
+          : "";
+        const kidsBadge = m.kidsSeen
+          ? `<span class="kids-badge" title="Kids Seen: ${esc(m.kidsSeenRaw)}">Kids ✓</span>`
+          : "";
+
+        const posterHTML = m.imdbId
+          ? `<img src="${esc(getPosterUrl(m.imdbId))}" alt="${esc(m.title)} poster" loading="lazy"
+               onerror="handlePosterError(this, '${esc(m.imdbId)}', '${esc(m.title)}', '${esc(m.year)}')" />`
+          : `<div class="poster-fallback"><strong>${esc(m.title)}</strong><span>${esc(m.year)}</span></div>`;
+
+        const hrefAttr = m.imdbLink
+          ? `href="${esc(m.imdbLink)}" target="_blank" rel="noopener noreferrer"`
+          : `href="javascript:void(0)"`;
+
+        return `
+        <a class="movie-card" ${hrefAttr}>
+          <div class="poster-wrap">
+            ${posterHTML}
+            ${ratingBadge}
+            ${kidsBadge}
+          </div>
+          <div class="card-info">
+            <div class="card-title" title="${esc(m.title)}">${esc(m.title)}</div>
+            <div class="card-meta">
+              <span class="location-pill" title="${esc(locationText)}">📍 ${esc(locationText)}</span>
+              <span>${esc(m.year)}</span>
+            </div>
+          </div>
+        </a>
+      `;
+      }
+
+      function populateFilters(movies) {
+        const genres = new Set();
+        const ratings = new Set();
+        const locations = new Set();
+
+        movies.forEach((m) => {
+          m.genres.forEach((g) => genres.add(g));
+          if (m.rating) ratings.add(m.rating);
+          if (m.location) locations.add(m.location);
+        });
+
+        const fillSelect = (id, values) => {
+          const el = document.getElementById(id);
+          [...values].sort().forEach((v) => {
+            const opt = document.createElement("option");
+            opt.value = v;
+            opt.textContent = v;
+            el.appendChild(opt);
+          });
+        };
+
+        fillSelect("genre-filter", genres);
+        fillSelect("rating-filter", ratings);
+        fillSelect("location-filter", locations);
+      }
+
+      function applyFiltersAndRender() {
+        const q = document.getElementById("search").value.trim().toLowerCase();
+        const genre = document.getElementById("genre-filter").value;
+        const rating = document.getElementById("rating-filter").value;
+        const location = document.getElementById("location-filter").value;
+        const kids = document.getElementById("kids-filter").value;
+        const sortBy = document.getElementById("sort-by").value;
+
+        let filtered = allMovies.filter((m) => {
+          if (q && !m.searchBlob.includes(q)) return false;
+          if (genre && !m.genres.includes(genre)) return false;
+          if (rating && m.rating !== rating) return false;
+          if (location && m.location !== location) return false;
+          if (kids === "yes" && !m.kidsSeen) return false;
+          if (kids === "no" && m.kidsSeen) return false;
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (sortBy === "year-desc")
+            return (
+              (b.yearNum || 0) - (a.yearNum || 0) ||
+              a.title.localeCompare(b.title)
+            );
+          if (sortBy === "year-asc")
+            return (
+              (a.yearNum || 9999) - (b.yearNum || 9999) ||
+              a.title.localeCompare(b.title)
+            );
+          return a.title.localeCompare(b.title);
+        });
+
+        currentFiltered = filtered;
+        document.getElementById("status-text").textContent =
+          `Showing ${filtered.length} of ${allMovies.length} titles`;
+
+        const container = document.getElementById("content");
+        if (!filtered.length) {
+          container.innerHTML = `<div class="empty-state">No movies match your filters.</div>`;
+          return;
+        }
+
+        // Automatically use Grid when actively searching or filtering a single genre
+        const useGrid = viewMode === "grid" || q !== "" || genre !== "";
+
+        if (useGrid) {
+          container.innerHTML = `<div class="movie-grid">${filtered.map(createCardHTML).join("")}</div>`;
+        } else {
+          const byGenre = new Map();
+          filtered.forEach((m) => {
+            const list = m.genres.length ? m.genres : ["Uncategorized"];
+            list.forEach((g) => {
+              if (!byGenre.has(g)) byGenre.set(g, []);
+              byGenre.get(g).push(m);
+            });
+          });
+
+          // Order rows by most movies first
+          const sortedGenres = [...byGenre.entries()].sort(
+            (a, b) => b[1].length - a[1].length,
+          );
+
+          container.innerHTML = sortedGenres
+            .map(
+              ([gName, list]) => `
+          <section class="genre-section">
+            <div class="genre-header">
+              <h2 class="genre-title">${esc(gName)}</h2>
+              <span class="genre-count">${list.length} title${list.length === 1 ? "" : "s"}</span>
+            </div>
+            <div class="row-scroll">
+              ${list.map(createCardHTML).join("")}
+            </div>
+          </section>
+        `,
+            )
+            .join("");
+        }
+      }
+
+      function openRandomPick() {
+        if (!currentFiltered.length) return;
+        const pick =
+          currentFiltered[Math.floor(Math.random() * currentFiltered.length)];
+        document.getElementById("random-card-slot").innerHTML =
+          createCardHTML(pick);
+        document.getElementById("random-modal").classList.add("open");
+      }
+
+      // Event Listeners
+      [
+        "search",
+        "genre-filter",
+        "rating-filter",
+        "location-filter",
+        "kids-filter",
+        "sort-by",
+      ].forEach((id) =>
+        document
+          .getElementById(id)
+          .addEventListener("input", applyFiltersAndRender),
+      );
+
+      document.getElementById("reset-btn").addEventListener("click", () => {
+        document.getElementById("search").value = "";
+        document.getElementById("genre-filter").value = "";
+        document.getElementById("rating-filter").value = "";
+        document.getElementById("location-filter").value = "";
+        document.getElementById("kids-filter").value = "";
+        document.getElementById("sort-by").value = "title-asc";
+        applyFiltersAndRender();
+      });
+
+      document.getElementById("view-rows").addEventListener("click", (e) => {
+        viewMode = "rows";
+        e.target.classList.add("active");
+        document.getElementById("view-grid").classList.remove("active");
+        applyFiltersAndRender();
+      });
+
+      document.getElementById("view-grid").addEventListener("click", (e) => {
+        viewMode = "grid";
+        e.target.classList.add("active");
+        document.getElementById("view-rows").classList.remove("active");
+        applyFiltersAndRender();
+      });
+
+      document
+        .getElementById("random-btn")
+        .addEventListener("click", openRandomPick);
+      document
+        .getElementById("reroll-btn")
+        .addEventListener("click", openRandomPick);
+      document
+        .getElementById("close-modal-btn")
+        .addEventListener("click", () => {
+          document.getElementById("random-modal").classList.remove("open");
+        });
+      document.getElementById("random-modal").addEventListener("click", (e) => {
+        if (e.target.id === "random-modal") e.target.classList.remove("open");
+      });
+
+      // Load CSV
       Papa.parse(SHEET_CSV_URL, {
         download: true,
         header: true,
         skipEmptyLines: true,
+        transformHeader: (h) => h.trim(),
         complete: (results) => {
-          movies = results.data;
-          render(movies);
-        },
-      });
+          allMovies = results.data
+            .filter((row) => row["Title"] && row["Title"].trim() !== "")
+            .map((row) => {
+              const title = (row["Title"] || "").trim();
+              const location = (row["Location"] || "").trim();
+              const additionalLocation = (
+                row["Additional Location"] || ""
+              ).trim();
+              const rating = (row["Rating"] || "").trim();
+              const kidsSeenRaw = (row["Kids Seen"] || "").trim();
+              const year = (row["Year"] || "").trim();
+              const genreRaw = (row["Genre"] || "").trim();
+              const imdbLink = (row["IMDB Link"] || "").trim();
+              const yearMatch = year.match(/\d{4}/);
 
-      document.getElementById("search").addEventListener("input", (e) => {
-        const q = e.target.value.toLowerCase();
-        const filtered = movies.filter((m) =>
-          Object.values(m).some((val) => String(val).toLowerCase().includes(q)),
-        );
-        render(filtered);
+              return {
+                title,
+                location,
+                additionalLocation,
+                rating,
+                kidsSeenRaw,
+                kidsSeen: isKidsSeen(kidsSeenRaw),
+                year,
+                yearNum: yearMatch ? parseInt(yearMatch[0], 10) : 0,
+                genres: genreRaw
+                  ? genreRaw
+                      .split(",")
+                      .map((g) => g.trim())
+                      .filter(Boolean)
+                  : [],
+                imdbLink,
+                imdbId: extractImdbId(imdbLink),
+                searchBlob:
+                  `${title} ${location} ${additionalLocation} ${rating} ${year} ${genreRaw}`.toLowerCase(),
+              };
+            });
+
+          populateFilters(allMovies);
+          applyFiltersAndRender();
+        },
+        error: () => {
+          document.getElementById("status-text").textContent =
+            "Could not load the Google Sheet CSV. Double-check your published URL.";
+        },
       });
     </script>
   </body>
