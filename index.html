@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Movie Collection</title>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 1000px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #222;
+      }
+      input {
+        width: 100%;
+        padding: 0.65rem;
+        font-size: 1rem;
+        margin-bottom: 1rem;
+        box-sizing: border-box;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.6rem;
+        border-bottom: 1px solid #e5e5e5;
+      }
+      th {
+        background: #f7f7f7;
+      }
+      a {
+        color: #0b57d0;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>My Movie Collection</h1>
+    <input
+      id="search"
+      type="text"
+      placeholder="Search by title, genre, year, or rating..."
+    />
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Rating</th>
+          <th>Year</th>
+          <th>Genre</th>
+          <th>IMDb</th>
+        </tr>
+      </thead>
+      <tbody id="movie-list">
+        <tr>
+          <td colspan="5">Loading movies...</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <script>
+      const SHEET_CSV_URL =
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfq6HlJ0ERSbJPXVPEMTVdr9cbFd0Lz8pd6uOfJe8CD1Ch9bxvqU6j763uSmwHDq4o56RLYQjyvrOD/pub?gid=998813277&single=true&output=csv";
+      let movies = [];
+
+      function render(rows) {
+        const tbody = document.getElementById("movie-list");
+        tbody.innerHTML = rows
+          .map(
+            (m) => `
+        <tr>
+          <td>${m.Title || ""}</td>
+          <td>${m.Rating || ""}</td>
+          <td>${m.Year || ""}</td>
+          <td>${m.Genre || ""}</td>
+          <td>${m.IMDb ? `<a href="${m.IMDb}" target="_blank" rel="noopener">View</a>` : ""}</td>
+        </tr>
+      `,
+          )
+          .join("");
+      }
+
+      Papa.parse(SHEET_CSV_URL, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+          movies = results.data;
+          render(movies);
+        },
+      });
+
+      document.getElementById("search").addEventListener("input", (e) => {
+        const q = e.target.value.toLowerCase();
+        const filtered = movies.filter((m) =>
+          Object.values(m).some((val) => String(val).toLowerCase().includes(q)),
+        );
+        render(filtered);
+      });
+    </script>
+  </body>
+</html>
